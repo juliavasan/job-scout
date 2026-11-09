@@ -54,6 +54,23 @@ def parse_watchlist(brief: str) -> list[str]:
     return list(dict.fromkeys(out))
 
 
+_ROLE_FORMS = [(r"\bmanagement\b|\bmgmt\b|\bmgr\b", "manager"), (r"\bsr\b", "senior"), (r"\bleader\b|\blead\b", "lead")]
+
+
+def _norm_title(t: str) -> str:
+    t = re.sub(r"[^a-z0-9]+", " ", (t or "").lower())
+    for pat, rep in _ROLE_FORMS:
+        t = re.sub(pat, rep, t)
+    return " " + re.sub(r"\s+", " ", t).strip() + " "
+
+
+def title_matches(title: str, keywords: list[str]) -> bool:
+    """Keyword in title, ignoring punctuation and word forms, so 'technical program manager' also matches
+    'Head of Technical Program Management' and 'Sr. Technical Program Mgr'."""
+    t = _norm_title(title)
+    return any(_norm_title(k) in t for k in keywords if k.strip())
+
+
 def _display_name(entry: str, ats) -> str:
     if ats.kind == "amazon":
         return "Amazon"
@@ -112,7 +129,7 @@ class CompanySites(Source):
                     if p.url in seen:
                         continue
                     seen.add(p.url)
-                    if keywords and not any(k in p.title.lower() for k in keywords):
+                    if keywords and not title_matches(p.title, keywords):
                         continue
                     if p.opened and p.opened < cutoff:
                         continue
